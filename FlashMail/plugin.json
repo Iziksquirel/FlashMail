@@ -1,0 +1,15 @@
+{
+  "InternalName": "FlashMail",
+  "Name": "Flash Mail",
+  "Author": "Izik",
+  "Version": "1.2.0",
+  "Description": "A mailbox in the game's Social menu for the tells you receive and send, sorted by person and kept when you close the game. Also adds Send Flashmail to a friend's page and shows \"You have Flash Mail\" when a tell comes in.",
+  "Assembly": "FlashMail.dll",
+  "Tags": [
+    "chat",
+    "tells",
+    "social"
+  ],
+  "ApiLevel": 18,
+  "Changelog": "1.2.0: first public version."
+}

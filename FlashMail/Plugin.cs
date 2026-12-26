@@ -1,0 +1,163 @@
+using ChaosGate;
+
+namespace FlashMail;
+
+public sealed class Config
+{
+    public bool Banner { get; set; } = true;
+}
+
+public sealed class Plugin : IChaosPlugin
+{
+    private PluginContext _ctx = null!;
+    private Config _config = new();
+    private readonly MailMenu _menu = new();
+    private readonly Dictionary<Guid, Mail> _mail = new();
+    private readonly Pages _pages = new();
+    private string _status = "Waiting for the game...";
+    private string _label = "";
+    private bool _tried, _confirmClear, _face;
+    private Window _shown;
+    private Event _event;
+    private double _bannerAgain, _redraw;
+
+    public bool HasSettings => true;
+
+    public void Initialize(PluginContext context)
+    {
+        _ctx = context;
+        _config = _ctx.LoadConfig<Config>() ?? new Config();
+        Directory.CreateDirectory(_ctx.ConfigDirectory);
+        _ctx.Update += OnUpdate;
+    }
+
+    public void Dispose()
+    {
+        _ctx.Update -= OnUpdate;
+        _menu.Dispose();
+    }
+
+    private Mail MailOf(Guid player)
+    {
+        if (!_mail.TryGetValue(player, out var m)) _mail[player] = m = new Mail(_ctx.ConfigDirectory, player);
+        return m;
+    }
+
+    private void OnUpdate()
+    {
+        if (!_ctx.Memory.Available) return;
+        if (!_tried)
+        {
+            _tried = true;
+            var result = _menu.Add(_ctx.Memory);
+            _ctx.Log.Info($"Flash Mailbox in the Social menu: {result}");
+            _status = _menu.Added ? "On. In the game: Social > Flash Mailbox." : "Not working. If the game was just updated, the addon needs an update too.";
+            if (!_menu.Added) _ctx.Notify("Flash Mail", _status, NotifyKind.Error);
+        }
+        if (!_menu.Added) return;
+
+        var now = _ctx.Game.Time;
+        var changed = false;
+        var received = false;
+        foreach (var t in _menu.TakeTells())
+        {
+            MailOf(t.Player).Add(new Message { From = t.Other, Sent = t.Sent, Read = t.Sent, Name = t.Name, Text = t.Text, Time = DateTime.UtcNow });
+            changed = true;
+            received |= !t.Sent;
+        }
+        if (received) _bannerAgain = now + 3;                         // a quick talk shows it once, not for every line
+        _menu.BannerReady = _config.Banner && now >= _bannerAgain;
+
+        switch (_menu.TakeEvent())
+        {
+            case Event.Offline: _event = Event.Offline; break;
+            case Event.NoDirectInput: _event = Event.NoDirectInput; break;
+            case Event.NotStarted: _ctx.Notify("Flash Mail", "The chat could not be opened. Try again.", NotifyKind.Error); break;
+        }
+
+        var shown = _menu.Shown;
+        if (_menu.Player is not { } player)
+        {
+            if (shown != Window.None) _menu.Close();
+            _shown = Window.None;
+            return;
+        }
+        var mail = MailOf(player);
+        var presses = _menu.TakePresses();
+        if (shown == Window.Mailbox) Mailbox(mail, presses, shown != _shown, changed, now);
+        else if (shown == Window.Message) Message(presses, shown != _shown);
+        _shown = _menu.Shown;
+
+        var label = mail.Unread > 0 ? $"Flash Mailbox ({mail.Unread})" : "Flash Mailbox";
+        if (label != _label) _menu.SetLabel(_label = label);
+    }
+
+    private void Mailbox(Mail mail, List<(int Pressed, int Repeated)> presses, bool opened, bool changed, double now)
+    {
+        if (opened) _pages.Start(mail);
+        else if (changed) _pages.Update(mail);
+        var draw = opened || changed || now >= _redraw || _face != _menu.HasFace;
+        foreach (var (pressed, repeated) in opened ? [] : presses)
+        {
+            var (sound, close) = _pages.Press(pressed, repeated, mail);
+            if (sound != 0) _menu.Play(sound);
+            if (close)
+            {
+                _menu.Close();
+                return;
+            }
+            draw = true;
+        }
+        if (draw)
+        {
+            _redraw = now + 1;
+            _face = _menu.HasFace;
+            var face = _face && _pages.Letter;
+            var (y, rows) = _pages.Empty ? (176, 4) : face ? (148, 12) : (56, 18);
+            _menu.Show(y, rows, _pages.Draw(DateTime.Now, face), _pages.Friend, face);
+        }
+    }
+
+    private void Message(List<(int Pressed, int Repeated)> presses, bool opened)
+    {
+        if (opened)
+        {
+            _menu.Show(176, 4, _event == Event.NoDirectInput
+                ? [new(67, 200, 0x808080, "Sending needs Direct Input."), new(67, 220, 0x808080, "Turn it on in the Chat options.")]
+                : [new(67, 210, 0x808080, $"{_menu.Friend} is offline.")]);
+            return;
+        }
+        if (!presses.Any(p => (p.Pressed & 0xF0) != 0)) return;
+        _menu.Play(0x13);
+        _menu.Close();
+    }
+
+    public void Draw() { }
+
+    public void DrawSettings()
+    {
+        Ui.TextWrapped(_status);
+        var banner = _config.Banner;
+        if (Ui.Checkbox("Show \"You have Flash Mail\" when a tell comes in", ref banner))
+        {
+            _config.Banner = banner;
+            _ctx.SaveConfig(_config);
+        }
+        Ui.TextWrapped("The tells you receive and send are saved on this PC only, for each character.");
+        if (!_menu.Added || _menu.Player is not { } player) return;
+        if (MailOf(player).Problem is { } problem) Ui.TextWrapped($"The mail could not be saved: {problem}");
+        if (MailOf(player).Count == 0) return;
+        if (!_confirmClear)
+        {
+            if (Ui.Button("Delete this character's Flash Mail")) _confirmClear = true;
+            return;
+        }
+        Ui.TextWrapped("Delete it for good?");
+        if (Ui.Button("Delete"))
+        {
+            MailOf(player).Clear();
+            _confirmClear = false;
+        }
+        if (Ui.Button("Keep")) _confirmClear = false;
+    }
+}
