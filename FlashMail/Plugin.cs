@@ -1,3 +1,4 @@
+using AddOnsMenuEntry;
 using ChaosGate;
 
 namespace FlashMail;
@@ -12,6 +13,7 @@ public sealed class Plugin : IChaosPlugin
     private PluginContext _ctx = null!;
     private Config _config = new();
     private readonly MailMenu _menu = new();
+    private AddOnsEntry? _entry;
     private readonly Dictionary<Guid, Mail> _mail = new();
     private readonly Pages _pages = new();
     private string _status = "Waiting for the game...";
@@ -28,11 +30,14 @@ public sealed class Plugin : IChaosPlugin
         _ctx = context;
         _config = _ctx.LoadConfig<Config>() ?? new Config();
         Directory.CreateDirectory(_ctx.ConfigDirectory);
+        _entry = new AddOnsEntry("FlashMail", "Flash Mail", () => [$"Pop-up for a new tell\t{AddOnsEntry.OnOff(_config.Banner)}\tShows \"You have Flash Mail\" when a tell comes in."],
+            (_, _) => { _config.Banner = !_config.Banner; _ctx.SaveConfig(_config); });
         _ctx.Update += OnUpdate;
     }
 
     public void Dispose()
     {
+        _entry?.Dispose();
         _ctx.Update -= OnUpdate;
         _menu.Dispose();
     }

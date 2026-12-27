@@ -4,7 +4,7 @@ A [ChaosGate](https://github.com/dotChaosGate/ChaosGate) plugin for .hack//Epita
 
 - **Social > Flash Mailbox** lists everyone you exchanged tells with. Pick a person to read both sides, newest first; your own are green and marked "You". For a friend, the portrait panel from the friend page is shown above them.
 - **Send Flashmail** on a friend's page opens the game's own chat line with a tell to that friend. You write it and send it yourself. If the friend is offline, it says so.
-- **"You have Flash Mail"** appears at the top left when a tell comes in. It can be turned off in the plugin's settings.
+- **"You have Flash Mail"** appears at the top left when a tell comes in. It can be turned off in the plugin's settings, or in the game under **AddOns** with [AddOns Menu](https://github.com/Iziksquirel/AddOnsMenu).
 
 ## Your messages
 
