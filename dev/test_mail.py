@@ -149,10 +149,14 @@ def run():
         r=[]
         for p in (clean,MODE):
             g=G(p); g.b(MENU+0x5380,party); g.q(MENU+0xce8,req); g.b(MENU+0x51a4,busy); g.b(MENU+0x5207,town); g.q(MENU+0x8f8,OUT+0x100); g.w(MENU+0x51d6,st); r.append(g.list(st)); assert not g.live
-        eq(r[1],r[0].replace(b'\x0b',b'\x0b\x44')+(b'\x40' if has else b'') if st==0x62 else r[0])
+        eq(r[1],r[0]+b'\x44'+(b'\x40' if has else b'') if st==0x62 else r[0])      # the game's own entries keep their rows
         if r[0]: eq(G().names(r[0]),G(clean).names(r[0]))
     g=G(); l=g.list(); eq(g.names(l)[:3],['Card','Member Addresses','Flash Mailbox (3)']); n=l.index(0x44)
     if has: eq(g.names(l)[3:],['Notifications']); g.b(NNOTES,1); eq(g.list(),b'\x41\x42\x43')
+    # in a party: the third row is Party and not ours
+    for party,req,busy in ((1,0,0),(2,1,0),(1,1,1),(0,0,1)):
+        g=G(); g.b(MENU+0x5380,party); g.q(MENU+0xce8,req); g.b(MENU+0x51a4,busy); g.q(MENU+0x8f8,OUT+0x100); eq(g.names(g.list())[2],'Party')
+        g.q(MENU+0x48E0,2); g.call(0x1406AFE80,stop=(0x1406B1CF0,)); eq(g.i(NOTES),0)
     # help lines
     for code in (*range(1,0x1b),0x44,*((0x40,0x41) if has else ())):
         r=[]

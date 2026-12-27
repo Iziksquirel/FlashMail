@@ -23,6 +23,7 @@ N_TELLS   equ 0xFC                      ; how many tells were noted
 N_RING    equ 0x100                     ; the last 64, 100h bytes each: the other person, player, name length, 1 if the player sent it, name (50h), text (78h)
 ; --- the menu ---
 STATE     equ 0x51D6
+BUSY      equ 0x51A4                    ; not 0 while something with a party is under way
 OPENING   equ 0x51BA                    ; 2 = the menu is open, neither opening nor closing
 WINDOW    equ 0x3408                    ; -1 when no further window is open
 SENT      equ 0x6C3                     ; the channel of the last chat line that was sent: number, and the id for a tell
@@ -143,28 +144,43 @@ banner: sub rsp, 0x48
         add rsp, 0x48
         ret
 
-; The entries of the SOCIAL menu are complete. The list is at [rbp-38h], rax = its count
-list:   cmp rax, [rbp-0x38]
+; The entries of the SOCIAL menu, but for Party, which the game adds after this while something with a party is under way.
+; Ours goes after all of the game's own, so that those keep their rows: Custom HUD draws this menu with fixed rows, and Party's
+; row must open Party. So Party is added here in that case; the game then finds it and leaves it.
+; rdi = menu, the list at [rbp-38h], rax = its count
+list:   cmp word [rdi+BUSY], 0
+        je .add
+        mov rcx, [rbp-0x30]
+        mov rdx, rax
+.find:  test rdx, rdx
+        jz .party
+        dec rdx
+        cmp byte [rcx+rdx], 0x0C
+        jne .find
+        jmp .add
+.party: mov dl, 0x0C
+        call .put
+.add:   mov dl, 0x44
+        call .put
+        mov rax, [rbp-0x28]
+        mov [rbp-0x10], rax
+        movups xmm0, [rbp-0x38]
+        jmp [list_back]
+.put:   push rdx                        ; adds dl to the list
+        sub rsp, 0x20
+        mov rax, [rbp-0x28]
+        cmp rax, [rbp-0x38]
         jne .room
         lea rcx, [rbp-0x38]
         call [grow_bytes]
 .room:  mov rax, [rbp-0x28]
         mov rcx, [rbp-0x30]
-        mov rdx, rax                    ; right after Member Addresses (0Bh), so before Party and Party Request
-.move:  test rdx, rdx
-        jz .here
-        mov r8b, [rcx+rdx-1]
-        cmp r8b, 0x0B
-        je .here
-        mov [rcx+rdx], r8b
-        dec rdx
-        jmp .move
-.here:  mov byte [rcx+rdx], 0x44
-        inc rax
-        mov [rbp-0x28], rax
-        mov [rbp-0x10], rax
-        movups xmm0, [rbp-0x38]
-        jmp [list_back]
+        mov dl, [rsp+0x20]
+        mov [rcx+rax], dl
+        inc qword [rbp-0x28]
+        add rsp, 0x20
+        pop rdx
+        ret
 
 ; An entry's text. rcx = where the string goes, r8b = code
 label:  cmp r8b, 0x44
