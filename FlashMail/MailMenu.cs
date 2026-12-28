@@ -28,6 +28,7 @@ internal sealed unsafe class MailMenu : IDisposable
 
     // The notes, as in dev/flash_mail.asm
     private const int Open = 0, Sound = 4, Presses = 8, Banner = 0x0C, Queue = 0x10, Page = 0x50, Label = 0x58, Face = 0x60,
+        Like = 0x64, Drawn = 0x68, Scale = 0x6C, Wide = 0x70,
         Wait = 0x88, EventNote = 0x8C, NameLength = 0xA0, Name = 0xA8, Me = 0xE8, LoggedIn = 0xF8, Tells = 0xFC,
         Ring = 0x100, RingSize = 64, TellSize = 0x100, NotesSize = Ring + RingSize * TellSize;
 
@@ -46,7 +47,9 @@ internal sealed unsafe class MailMenu : IDisposable
     private const int BufferSize = 0x4000, LabelSize = 256, Buffers = 4;
 
     private readonly List<CodePatch> _patches = new();
-    private byte* _notes, _pages, _labels;
+    private byte* _notes, _pages, _labels, _frame;
+    private int _drawn;
+    private double _drawnAt = -1;
     private int _page, _label, _tells, _presses;
 
     public bool Added => _patches.Count == Places.Length;
@@ -79,6 +82,9 @@ internal sealed unsafe class MailMenu : IDisposable
         Set(Sound, 0);
         _tells = Get(Tells);
         _presses = Get(Presses);
+        _drawn = Get(Drawn);
+        Set(Like, 0);
+        _frame = (byte*)Real(0x1406DD090);
         SetLabel("Flash Mailbox");
 
         var blocks = (byte[])MailCode.Code.Clone();
@@ -111,6 +117,25 @@ internal sealed unsafe class MailMenu : IDisposable
 
     /// <summary>The player's character, or null while not logged in.</summary>
     public Guid? Player => Get(LoggedIn) != 0 ? *(Guid*)(_notes + Me) : null;
+
+    /// <summary>
+    /// Looks who draws the menu that the page opens from: Custom HUD turns the game's call for the menu's frame (E8) into a jump (EB).
+    /// Only asked while nothing is open, since Custom HUD gives the menu back when nothing of it shows.
+    /// </summary>
+    public void Match(bool shared)
+    {
+        if (!shared) Set(Like, 0);
+        else if (Shown == Window.None) Set(Like, *_frame == 0xEB ? 1 : 0);
+    }
+
+    /// <summary>The plugin should draw the page now: the menu scale and if the screen is wide.</summary>
+    public (float Scale, bool Wide)? Own(double now)
+    {
+        var drawn = Get(Drawn);
+        if (drawn != _drawn) (_drawn, _drawnAt) = (drawn, now);
+        if (Get(Like) == 0 || Shown == Window.None || _drawnAt < 0 || now - _drawnAt > 0.1) return null;
+        return (BitConverter.Int32BitsToSingle(Get(Scale)), Get(Wide) != 0);
+    }
 
     public Window Shown => (Window)Get(Open);
 

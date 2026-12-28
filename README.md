@@ -15,7 +15,7 @@ Only tells received or sent while the plugin is on are saved. The mailbox can be
 ## How it works
 
 - **Tells:** when the game adds a tell to its chat log, the plugin copies the other person's name and id and the text. Your own are noted when the server sends them back to your chat log.
-- **Social menu and friend page:** one entry is added to each. The windows, text, sounds and portrait are drawn by the game's own functions.
+- **Social menu and friend page:** one entry is added to each. The windows, text, sounds and portrait are drawn by the game's own functions. While the Custom HUD plugin (0.18.5 or newer) draws the game's menus, this plugin draws the mailbox pages itself, in that look; the portrait is still the game's.
 - **Send Flashmail:** calls the functions the game uses to open the chat line and choose who a tell goes to. Direct Input has to be on in the game's Chat options.
 - Nothing is automated, and no login data or server address is read.
 

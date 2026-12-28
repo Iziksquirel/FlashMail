@@ -12,6 +12,10 @@ N_QUEUE   equ 0x10                      ; the last 16 presses: buttons, and with
 N_PAGE    equ 0x50                      ; the page to draw, or 0
 N_LABEL   equ 0x58                      ; pointer to the entry's text: length (4 bytes), text
 N_FACE    equ 0x60                      ; 1 while the game has a portrait for the friend whose id is on the page
+N_LIKE    equ 0x64                      ; 1 = the plugin draws the page itself, in Custom HUD's look
+N_DRAWN   equ 0x68                      ; goes up with every frame that a page is on screen
+N_SCALE   equ 0x6C                      ; the menu scale and the screen's shape
+N_WIDE    equ 0x70
 N_WAIT    equ 0x88                      ; frames left to start a tell
 N_EVENT   equ 0x8C                      ; 1 the friend is offline, 2 Direct Input is off, 3 the tell could not be started
 N_TO      equ 0x90                      ; the friend's id
@@ -26,6 +30,8 @@ STATE     equ 0x51D6
 BUSY      equ 0x51A4                    ; not 0 while something with a party is under way
 OPENING   equ 0x51BA                    ; 2 = the menu is open, neither opening nor closing
 WINDOW    equ 0x3408                    ; -1 when no further window is open
+SCALE     equ 0x5198
+WIDE      equ 0x5379
 SENT      equ 0x6C3                     ; the channel of the last chat line that was sent: number, and the id for a tell
 FRIENDS   equ 0xCB0                     ; pointer, count; B0h bytes each
 BANNERS   equ 0x1578                    ; the texts at the top left: capacity, pointer, first, count
@@ -521,7 +527,13 @@ draw:   mov rax, [notes]
         pop rbp
         jmp .game
 
-.show:  mov rsi, r12                    ; rsi, rbx = where to draw, rdi = page
+.show:
+        mov eax, [rbp+SCALE]
+        mov [rsi+N_SCALE], eax
+        movzx eax, byte [rbp+WIDE]
+        mov [rsi+N_WIDE], eax
+        inc dword [rsi+N_DRAWN]
+        mov rsi, r12                    ; rsi, rbx = where to draw, rdi = page
         xor r12d, r12d                  ; becomes the portrait
         mov r8, [rdi+0x10]
         mov r9, [rdi+0x18]
@@ -587,7 +599,10 @@ draw:   mov rax, [notes]
         lea rdx, [rsp+I]
         xor r8d, r8d
         call [draw_face]
-.texts: mov ebp, [rdi]
+.texts: mov rax, [notes]
+        cmp dword [rax+N_LIKE], 0
+        jne .end                        ; the game shows nothing else, as with a window of its own
+        mov ebp, [rdi]
         lea r12, [rdi+0x30]
 .text:  test ebp, ebp
         jz .window

@@ -263,6 +263,12 @@ def run():
             if not(ok and face): eq([x[0] for x in g.log],['text']*3+['window']); continue
             eq([x for x in g.log if x[0]=='picture'],[('picture',marks-0x48*(hit+1)+0x10,OUT+0x3000,(39.0,48.0,96.0,96.0))]); eq([x[1] for x in g.log if x[0]=='name'],['Friend'])
             eq([x[0] for x in g.log][-4:],['text']*3+['window'])
+    for like,face in itertools.product((0,1),(0,1)):                                                     # Custom HUD's look: only the portrait is the game's
+        g=G(); friends(g,0,3,1); g.i(OUT+0x40B0+0x28,1591|1591<<16); g.i(OUT+0x40B0+0x2c,340|347<<16); g.u.mem_write(OUT+0xA000,b'\1'); g.q(OUT+0x388,OUT+0xA000); g.q(OUT+0x390,0); g.q(OUT+0x3a0,1); g.q(OUT+0xA000-0x48,A); g.q(OUT+0xA000-0x40,B2)
+        g.i(NOTES,1); g.i(NOTES+0x64,like); g.i(MENU+0x5198,0x3fa00000); g.b(MENU+0x5379,1); g.page(L,148.0,12,struct.pack('<QQ',A,B2),face)
+        for i in (1,2): eq(g.call(0x1406EF0F0,MENU,OUT,OUT+0x3000)&0xff,1); eq((g.live,g.i(NOTES+0x60),g.i(NOTES+0x68),g.i(NOTES+0x6c),g.i(NOTES+0x70)),({},1,i,0x3fa00000,1))
+        eq(('picture' in [x[0] for x in g.log],'text' in [x[0] for x in g.log]),(face==1,like==0))          # the portrait has a frame of its own
+        if like and not face: eq(g.log,[])
     g=G(); g.i(NOTES,1); g.page(L); g.fail=True; eq(g.call(0x1406EF0F0,MENU,OUT,OUT+0x3000)&0xff,1); eq([x[0] for x in g.log],['text']*3)
     for o,pg,op in ((0,1,2),(1,0,2),(1,1,3)):                                                                # nothing to show: the game goes on by itself
         g=G(); g.page(L); g.i(NOTES,o); g.w(MENU+0x51ba,op); g.i(MENU+0x5170,1)

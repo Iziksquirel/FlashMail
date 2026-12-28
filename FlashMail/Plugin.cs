@@ -1,5 +1,6 @@
 using AddOnsMenuEntry;
 using ChaosGate;
+using Hud = HudLook.Look;
 
 namespace FlashMail;
 
@@ -22,6 +23,7 @@ public sealed class Plugin : IChaosPlugin
     private Window _shown;
     private Event _event;
     private double _bannerAgain, _redraw;
+    private (float Y, int Rows, List<Line> Lines, bool Pick)? _page;
 
     public bool HasSettings => true;
 
@@ -60,6 +62,7 @@ public sealed class Plugin : IChaosPlugin
             if (!_menu.Added) _ctx.Notify("Flash Mail", _status, NotifyKind.Error);
         }
         if (!_menu.Added) return;
+        _menu.Match(Hud.Shared);
 
         var now = _ctx.Game.Time;
         var changed = false;
@@ -87,6 +90,7 @@ public sealed class Plugin : IChaosPlugin
             _shown = Window.None;
             return;
         }
+        if (shown != _shown) _page = null;
         var mail = MailOf(player);
         var presses = _menu.TakePresses();
         if (shown == Window.Mailbox) Mailbox(mail, presses, shown != _shown, changed, now);
@@ -119,7 +123,9 @@ public sealed class Plugin : IChaosPlugin
             _face = _menu.HasFace;
             var face = _face && _pages.Letter;
             var (y, rows) = _pages.Empty ? (176, 4) : face ? (148, 12) : (56, 18);
-            _menu.Show(y, rows, _pages.Draw(DateTime.Now, face), _pages.Friend, face);
+            var lines = _pages.Draw(DateTime.Now, face);
+            _menu.Show(y, rows, lines, _pages.Friend, face);
+            _page = (y, rows, lines, !_pages.Letter && !_pages.Empty);
         }
     }
 
@@ -127,9 +133,11 @@ public sealed class Plugin : IChaosPlugin
     {
         if (opened)
         {
-            _menu.Show(176, 4, _event == Event.NoDirectInput
+            List<Line> lines = _event == Event.NoDirectInput
                 ? [new(67, 200, 0x808080, "Sending needs Direct Input."), new(67, 220, 0x808080, "Turn it on in the Chat options.")]
-                : [new(67, 210, 0x808080, $"{_menu.Friend} is offline.")]);
+                : [new(67, 210, 0x808080, $"{_menu.Friend} is offline.")];
+            _menu.Show(176, 4, lines);
+            _page = (176, 4, lines, false);
             return;
         }
         if (!presses.Any(p => (p.Pressed & 0xF0) != 0)) return;
@@ -137,7 +145,14 @@ public sealed class Plugin : IChaosPlugin
         _menu.Close();
     }
 
-    public void Draw() { }
+    /// <summary>The page in Custom HUD's look, only while Custom HUD draws the Social menu. Without it the game draws the page.</summary>
+    public void Draw()
+    {
+        if (!_menu.Added || !Hud.Shared || _menu.Own(_ctx.Game.Time) is not { } own || _page is not { } page) return;
+        if (Hud.Begin("flashmail-page", own.Wide, own.Scale, _ctx.Game.Time))
+            Hud.Page("Flash Mail", page.Y, page.Rows, page.Lines.Select(l => (l.X, l.Y, l.Color, l.Text)), page.Pick);
+        Hud.End();
+    }
 
     public void DrawSettings()
     {
