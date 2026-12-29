@@ -94,7 +94,11 @@ internal sealed class Pages
     /// <summary>Nothing to show but one line, for which a small window is enough.</summary>
     public bool Empty => _senders.Count == 0;
 
-    public List<Line> Draw(DateTime now, bool face = false) => _open == null ? People(now) : Letters(_open, now, face);
+    public List<Line> Draw(DateTime now, bool face = false, Func<string, string>? cover = null)
+    {
+        cover ??= text => text;
+        return _open == null ? People(now, cover) : Letters(_open, now, face, cover);
+    }
 
     /// <summary>Splits a text at its spaces into lines that fit. The game's font has letters of 7 and, for Japanese, 14 pixels.</summary>
     internal static List<string> Split(string text)
@@ -132,7 +136,10 @@ internal sealed class Pages
 
     private static int Size(char c) => c < 0x250 ? 1 : 2;
 
-    private List<Line> People(DateTime now)
+    /// <summary>The names of everyone in the mailbox.</summary>
+    public IEnumerable<string> Names => _senders.Select(s => s.Name);
+
+    private List<Line> People(DateTime now, Func<string, string> cover)
     {
         var r = new List<Line>();
         if (_senders.Count == 0)
@@ -146,7 +153,7 @@ internal sealed class Pages
             var y = Top + Step * (i - _first);
             var color = i == _row ? Yellow : White;
             if (i == _row) r.Add(new(53, y, Yellow, ">"));
-            r.Add(new(67, y, color, s.Name));
+            r.Add(new(67, y, color, cover(s.Name)));
             if (s.Unread > 0) r.Add(new(250, y, Yellow, $"{s.Unread} new"));
             r.Add(new(355, y, color, When(s.Mail[0].Time, now)));
         }
@@ -154,7 +161,7 @@ internal sealed class Pages
         return r;
     }
 
-    private List<Line> Letters(Sender s, DateTime now, bool face)
+    private List<Line> Letters(Sender s, DateTime now, bool face, Func<string, string> cover)
     {
         _lines = face ? RowsFace : Rows;
         var top = face ? TopFace : Top;
@@ -162,13 +169,13 @@ internal sealed class Pages
         foreach (var m in s.Mail)
         {
             all.Add((m.Sent ? Green : _new.Contains(m) ? Yellow : Blue, When(m.Time, now) + (m.Sent ? "  You" : _new.Contains(m) ? "  New" : "")));
-            all.AddRange(Split(m.Text).Select(l => (m.Sent ? Green : White, l)));
+            all.AddRange(Split(cover(m.Text)).Select(l => (m.Sent ? Green : White, l)));
         }
         _length = all.Count;
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, _length - _lines));
         var r = new List<Line>();
         for (var i = _scroll; i < Math.Min(_length, _scroll + _lines); i++) r.Add(new(57, top + Step * (i - _scroll), all[i].Color, all[i].Text));
-        r.Add(new(57, Foot, Blue, s.Name + (_length > _lines ? $", page {(_scroll + _lines - 1) / _lines + 1} / {(_length - 1) / _lines + 1}" : "")));
+        r.Add(new(57, Foot, Blue, cover(s.Name) + (_length > _lines ? $", page {(_scroll + _lines - 1) / _lines + 1} / {(_length - 1) / _lines + 1}" : "")));
         return r;
     }
 

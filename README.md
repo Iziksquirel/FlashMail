@@ -6,6 +6,8 @@ A [ChaosGate](https://github.com/dotChaosGate/ChaosGate) plugin for .hack//Epita
 - **Send Flashmail** on a friend's page opens the game's own chat line with a tell to that friend. You write it and send it yourself. If the friend is offline, it says so.
 - **"You have Flash Mail"** appears at the top left when a tell comes in. It can be turned off in the plugin's settings, or in the game under **AddOns** with [AddOns Menu](https://github.com/Iziksquirel/AddOnsMenu).
 
+While [Streamer Mode](https://github.com/Iziksquirel/StreamerMode) 1.2.0 or later hides names, the mailbox shows stars instead of them, also when Custom HUD draws the menus. The saved mail keeps the names.
+
 ## Your messages
 
 Tells are saved on your PC only, one file for each character, in the plugin's settings folder. The last 1000 are kept. They are plain text files, so anyone who can open your files can read them. A button in the plugin's settings deletes them.

@@ -24,6 +24,7 @@ public sealed class Plugin : IChaosPlugin
     private Event _event;
     private double _bannerAgain, _redraw;
     private (float Y, int Rows, List<Line> Lines, bool Pick)? _page;
+    private string[][]? _hidden;                     // names that Streamer Mode hides now
 
     public bool HasSettings => true;
 
@@ -105,7 +106,8 @@ public sealed class Plugin : IChaosPlugin
     {
         if (opened) _pages.Start(mail);
         else if (changed) _pages.Update(mail);
-        var draw = opened || changed || now >= _redraw || _face != _menu.HasFace;
+        var hidden = HiddenNames.Now;                                 // a new array each time it changes
+        var draw = opened || changed || now >= _redraw || _face != _menu.HasFace || hidden != _hidden;
         foreach (var (pressed, repeated) in opened ? [] : presses)
         {
             var (sound, close) = _pages.Press(pressed, repeated, mail);
@@ -120,10 +122,11 @@ public sealed class Plugin : IChaosPlugin
         if (draw)
         {
             _redraw = now + 1;
+            _hidden = hidden;
             _face = _menu.HasFace;
             var face = _face && _pages.Letter;
             var (y, rows) = _pages.Empty ? (176, 4) : face ? (148, 12) : (56, 18);
-            var lines = _pages.Draw(DateTime.Now, face);
+            var lines = _pages.Draw(DateTime.Now, face, hidden == null ? null : HiddenNames.Cover(hidden, _pages.Names));
             _menu.Show(y, rows, lines, _pages.Friend, face);
             _page = (y, rows, lines, !_pages.Letter && !_pages.Empty);
         }
@@ -133,9 +136,10 @@ public sealed class Plugin : IChaosPlugin
     {
         if (opened)
         {
+            var name = HiddenNames.Now is { } hidden ? HiddenNames.Cover(hidden, [_menu.Friend])(_menu.Friend) : _menu.Friend;
             List<Line> lines = _event == Event.NoDirectInput
                 ? [new(67, 200, 0x808080, "Sending needs Direct Input."), new(67, 220, 0x808080, "Turn it on in the Chat options.")]
-                : [new(67, 210, 0x808080, $"{_menu.Friend} is offline.")];
+                : [new(67, 210, 0x808080, $"{name} is offline.")];
             _menu.Show(176, 4, lines);
             _page = (176, 4, lines, false);
             return;

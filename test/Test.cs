@@ -71,6 +71,30 @@ for (var i = 0; i < 20000; i++)
     d = pages.Draw(now, face);
     Check(d.Count > 0 && d.All(x => x.Y >= (face && pages.Letter ? 172 : 80) && x.Y <= 348 && d.Count(y => y.Y == x.Y) <= 4 && x.X + 7 * Size(x.Text) <= 455 && Size(x.Text) > 0), "inside the window: " + string.Join("|", d.Where(x => x.X + 7 * Size(x.Text) > 455)));
 }
+
+// Names hidden by Streamer Mode
+const string Key = "ChaosGate.HiddenNames";
+void Share(object? o) => AppDomain.CurrentDomain.SetData(Key, o);
+Check(HiddenNames.Now == null, "nothing shared");
+foreach (var odd in new object[] { "x", new string[1][], new string[2][], new[] { "a" } }) { Share(odd); Check(HiddenNames.Now == null, "not the lists"); }
+Share(new[] { new[] { "Jo", "Jo Smith", "\u30ab\u30a4\u30c8", "Ann", "A", "" }, new[] { "Izzy", "Jo Smithson", "Ann Lee" } });
+var cover = HiddenNames.Cover(HiddenNames.Now!, ["Sender", "Izzy"]);
+foreach (var (text, want) in new[] { ("Jo", "**"), ("hi Jo!", "hi **!"), ("Jo Smith", "********"), ("Jo Smithson", "Jo Smithson"), ("Joe and MoJo", "Joe and MoJo"), ("\u30ab\u30a4\u30c8x", "******x"), ("Ann Lee, Ann", "Ann Lee, ***"),
+    ("A", "*"), ("A dog", "A dog"), ("Izzy", "Izzy"), ("Sender, page 1", "******, page 1"), ("", "") }) Check(cover(text) == want, $"{text}: {cover(text)}");
+var m2 = new Mail(dir, Guid.NewGuid());
+m2.Add(new() { From = a, Name = "Longname", Text = new string('x', 50) + " Jo Smith and Ann", Time = DateTime.UtcNow });
+pages.Start(m2);
+cover = HiddenNames.Cover(HiddenNames.Now!, pages.Names);
+Check(Has(pages.Draw(now, false, cover), "********") && !Has(pages.Draw(now, false, cover), "Longname") && Has(pages.Draw(now), "Longname"), "sender hidden");
+pages.Press(Circle, Circle, m2);
+foreach (var face in new[] { false, true })
+{
+    d = pages.Draw(now, face, cover);
+    Check(!Has(d, "Longname") && !Has(d, "Jo") && !Has(d, "Smith") && Has(d, "and ***"), "letter hidden, also over two lines");
+}
+Share(null);
+Check(HiddenNames.Now == null && m2.Senders()[0].Name == "Longname", "over, and the mail keeps the name");
+
 File.WriteAllText(Path.Combine(dir, $"mail-{me:N}.json"), "{broken");
 Check(new Mail(dir, me).Count == 0 && File.Exists(Path.Combine(dir, $"mail-{me:N}.json.damaged")), "damaged file");
 Console.WriteLine($"checks passed: {n}");
