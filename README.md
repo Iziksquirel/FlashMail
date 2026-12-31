@@ -27,7 +27,7 @@ Instructions are replaced with `GameMemory.PatchCode` by jumps to blocks written
 - [`test_mail.py`](dev/test_mail.py) runs the game's own functions with it in an emulator, also together with [Notification Sounds](https://github.com/Iziksquirel/NotificationSounds).
 - [`test`](test/Test.cs) checks the pages and the saved mail: `dotnet run --project test`.
 
-Made for client 0.1.825a. It is added only if the game code it relies on is exactly as in that version. After a game update it does nothing until it is updated, and says so in its settings.
+Made for client 0.1.825a as updated on December 31, 2026. It is added only if the game code it relies on is exactly as in that version. After a game update it does nothing until it is updated, and says so in its settings.
 
 ## Build
 

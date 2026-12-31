@@ -23,7 +23,7 @@ internal enum Event { None, Offline, NoDirectInput, NotStarted }
 internal sealed unsafe class MailMenu : IDisposable
 {
     private const string ListSig = "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC 88 00 00 00 48 8D AC 24 80 00 00 00 48 C7 45 00 FE FF FF FF 44 89 C3 48 89 D7 48 89 CE";
-    private const long List = 0x1406AF8F0;           // where that is in 0.1.825a; the other addresses below are too
+    private const long List = 0x1406C2EA0;           // where that is in 0.1.825a; the other addresses below are too
     private const string NotesKey = "ChaosGate.FlashMail.Notes";
 
     // The notes, as in dev/flash_mail.asm
@@ -35,14 +35,14 @@ internal sealed unsafe class MailMenu : IDisposable
     // The table at the end of the blocks: 0 = the notes, else a game address
     private static readonly long[] Table =
     [
-        0, 0x1406A4450, 0x140C0EBC0, 0x141522958, 0x141522960, 0x1407CC690, 0x1414B4F50, 0x1406AF8F0, 0x1406A4690,
-        0x14067E6A0, 0x1407A26A0, 0x140703D60, 0x1407EC800, 0x1407E9FA0, 0x14074EE70, 0x1406127F0, 0x1407F4C70, 0x140787C30,
-        0x1406C41B1, 0x1406AFA1A, 0x1406D2786, 0x1406D275E, 0x1406AFE85, 0x1406A5B88, 0x1406A47B5, 0x1406A828A, 0x1406A909A, 0x1406EF0F5,
+        0, 0x1406B79E0, 0x140C30D30, 0x141545990, 0x141545998, 0x14077D550, 0x1414D7B90, 0x1406C2EA0, 0x1406B7C20,
+        0x1406918A0, 0x14079E100, 0x140716570, 0x1407DE920, 0x1407DC0C0, 0x140761680, 0x14062C350, 0x1407FAAE0, 0x1407E04D0,
+        0x1406D8401, 0x1406C2FCA, 0x1406E6CA6, 0x1406E6C7E, 0x1406C3435, 0x1406B9118, 0x1406B7D45, 0x1406BB81A, 0x1406BC62A, 0x140701545,
     ];
 
     // Which block goes where, in the order they are put in. The two that show something new to choose are last.
     private static readonly (int Block, long At)[] Places =
-        [(0, 0x1406C41A9), (6, 0x1406A5B81), (5, 0x1406EF0F0), (2, 0x14074D8CF), (3, 0x1406D2752), (4, 0x1406AFE80), (8, 0x1406A8283), (7, 0x1406A47B0), (1, 0x1406AFA12)];
+        [(0, 0x1406D83F9), (6, 0x1406B9111), (5, 0x140701540), (2, 0x1407600DF), (3, 0x1406E6C72), (4, 0x1406C3430), (8, 0x1406BB813), (7, 0x1406B7D40), (1, 0x1406C2FC2)];
 
     private const int BufferSize = 0x4000, LabelSize = 256, Buffers = 4;
 
@@ -84,7 +84,7 @@ internal sealed unsafe class MailMenu : IDisposable
         _presses = Get(Presses);
         _drawn = Get(Drawn);
         Set(Like, 0);
-        _frame = (byte*)Real(0x1406DD090);
+        _frame = (byte*)Real(0x1406EFCC1);
         SetLabel("Flash Mailbox");
 
         var blocks = (byte[])MailCode.Code.Clone();
@@ -99,7 +99,7 @@ internal sealed unsafe class MailMenu : IDisposable
             var at = Real(where);
             var old = new byte[5];
             if (mem.ReadBytes(at, old) != 5) { Dispose(); return "not readable"; }
-            var call = where == 0x14074D8CF;                         // the text of an entry is a call and stays one
+            var call = where == 0x1407600DF;                         // the text of an entry is a call and stays one
             var jump = new byte[5];
             jump[0] = call ? (byte)0xE8 : (byte)0xE9;
             BinaryPrimitives.WriteInt32LittleEndian(jump.AsSpan(1), (int)(cave + Offset(block) - (at + 5)));

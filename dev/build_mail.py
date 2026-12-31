@@ -5,15 +5,15 @@ here=dirname(abspath(__file__)); out='/tmp/flash_mail.bin'
 subprocess.check_call(['nasm','-f','bin',join(here,'flash_mail.asm'),'-o',out])
 b=open(out,'rb').read(); d=open(sys.argv[1],'rb').read()
 rd=lambda a,n:d[a-0x140001000+0x400:][:n]                     # all addresses are in the code section, client 0.1.825a
-LIST=0x1406AF8F0
+LIST=0x1406C2EA0
 # What the blocks rely on. None of these overlaps a place that the other addons change.
-sites=[('message',0x1406C419A,23),('list',0x1406AFA0E,26),('label call',0x14074D8C4,17),('help',0x1406D273B,45),('help text',0x1406D2781,18),
-       ('confirm',0x1406AFE80,40),('menu closes',0x1406A71A1,66),('window',0x1406EF0F0,63),('window called',0x1406D5446,38),('buttons',0x1406A5B5E,42),
-       ('rows',0x1406A47B0,72),('friend',0x1406A8274,112),('friend end',0x1406A909A,21),('friend online',0x1406D04A8,21),('online text',0x1407739E8,31),
-       ('chat',0x14067E6A0,72),('chat checks',0x14067F220,100),('recipient',0x1407A26A0,102),('banner',0x14069E00E,82),('banner room',0x1407CC690,30),
-       ('sound',0x1406A4450,77),('text',0x140703D60,182),('alloc',0x140C0EBC0,16),('list room',0x1414B4F50,16),
-       ('row',0x1407EC800,48),('title',0x1407E9FA0,96),('finish',0x14074EE70,48),('screen',0x1406127F0,48),('draw',0x1407F4C70,48),
-       ('channel',0x1407E77AE,18),('last channel',0x1406B350D,29),('portrait',0x140787C30,204),('portrait call',0x1407737CB,121),('portraits',0x1406D04BD,48),('portrait found',0x1406D0547,49),('portrait place',0x1406D05C6,14)]
+sites=[('message',0x1406D83EA,23),('list',0x1406C2FBE,26),('label call',0x1407600D4,17),('help',0x1406E6C5B,45),('help text',0x1406E6CA1,18),
+       ('confirm',0x1406C3430,40),('menu closes',0x1406BA731,66),('window',0x140701540,63),('window called',0x1406E9966,38),('buttons',0x1406B90EE,42),
+       ('rows',0x1406B7D40,72),('friend',0x1406BB804,112),('friend end',0x1406BC62A,21),('friend online',0x1406E4908,21),('online text',0x1407C638B,31),
+       ('chat',0x1406918A0,72),('chat checks',0x140692420,100),('recipient',0x14079E100,113),('banner',0x1406B159E,82),('banner room',0x14077D550,30),
+       ('sound',0x1406B79E0,77),('text',0x140716570,182),('alloc',0x140C30D30,16),('list room',0x1414D7B90,16),
+       ('row',0x1407DE920,48),('title',0x1407DC0C0,96),('finish',0x140761680,48),('screen',0x14062C350,48),('draw',0x1407FAAE0,48),
+       ('channel',0x140796C25,18),('last channel',0x1406C6ABD,29),('portrait',0x1407E04D0,205),('portrait call',0x1407C61B7,92),('portraits',0x1406E491D,48),('portrait found',0x1406E49A7,49),('portrait place',0x1406E4A26,14)]
 hx=lambda x:', '.join(f'0x{c:02X}' for c in x)
 rows=lambda x,p,n=24:(',\n'+p).join(hx(x[i:i+n]) for i in range(0,len(x),n))
 s='''namespace FlashMail;

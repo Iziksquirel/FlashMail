@@ -38,13 +38,13 @@ BANNERS   equ 0x1578                    ; the texts at the top left: capacity, p
 
         dd tell, list, label, help, confirm, draw, input, rows, send, table - $$     ; offsets for the plugin
         align 16
-; A chat message was added to the log. rsi = menu, rdi = message, the player's id at [rbp+13D0h] and [rbp+1400h]
-tell:   cmp byte [rdi+0xA0], 3
+; A chat message was added to the log. rsi = menu, r14 = message, the player's id at [rbp+13F8h] and [rbp+1410h]
+tell:   cmp byte [r14+0xA0], 3
         jne .game
-        mov rax, [rdi+0x18]
-        mov rcx, [rdi+0x20]
-        mov r8, [rbp+0x13D0]
-        mov r9, [rbp+0x1400]
+        mov rax, [r14+0x18]
+        mov rcx, [r14+0x20]
+        mov r8, [rbp+0x13F8]
+        mov r9, [rbp+0x1410]
         mov r11, [notes]
         mov edx, [r11+N_TELLS]
         and edx, 63
@@ -57,8 +57,8 @@ tell:   cmp byte [rdi+0xA0], 3
         jz .sent
         mov [rdx], rax
         mov [rdx+8], rcx
-        mov r8, [rdi+8]
-        mov rcx, [rdi+0x10]
+        mov r8, [r14+8]
+        mov rcx, [r14+0x10]
         jmp .copy
 .own:   mov r10, rax                    ; zero flag: rax:rcx is this player
         xor r10, r8
@@ -66,8 +66,8 @@ tell:   cmp byte [rdi+0xA0], 3
         cmp rcx, r9
 .is:    ret
 .sent:  mov dword [rdx+0x24], 1         ; the player's own tell, as the server sends it back: to whom?
-        mov rax, [rdi+0xA1]
-        mov rcx, [rdi+0xA9]
+        mov rax, [r14+0xA1]
+        mov rcx, [r14+0xA9]
         mov r10, rax
         or r10, rcx
         jz .last
@@ -107,7 +107,7 @@ tell:   cmp byte [rdi+0xA0], 3
         dec ecx
         jmp .name
 .text:  mov ecx, 0x78/8
-.part:  mov rax, [rdi+rcx*8+0x20]
+.part:  mov rax, [r14+rcx*8+0x20]
         mov [rdx+rcx*8+0x70], rax
         dec ecx
         jnz .part
@@ -118,7 +118,7 @@ tell:   cmp byte [rdi+0xA0], 3
         je .game
         mov dword [r11+N_BANNER], 0
         call banner
-.game:  lea r12, [rdi+0xB8]
+.game:  lea r12, [r14+0xB8]
         jmp [tell_back]
 
 ; Shows the text at the top left, as the game does for an item. rsi = menu
@@ -427,7 +427,7 @@ send:   cmp qword [rdi+0x4F28], 3
         mov edx, 0x14
         jmp .sound
 .start: mov dword [r13+N_WAIT], 300
-        mov qword [rdi+WINDOW], -1      ; closes the menu as triangle does (1406A71A1h)
+        mov qword [rdi+WINDOW], -1      ; closes the menu as triangle does (1406BA731h)
         mov byte [rdi+0x4250], 0xFF
         mov al, [rdi+0x51C8]
         mov byte [rdi+0x51C8], 0xFF
@@ -575,7 +575,7 @@ draw:   mov rax, [notes]
         mov [rcx+N_FACE], eax
         and eax, [rdi+0x0C]
         jz .texts
-        xorps xmm0, xmm0                ; name, health and so on, as on the friend's page (1407737CBh)
+        xorps xmm0, xmm0                ; name, health and so on, as on the friend's page (1407C61B7h)
         movups [rsp+I+0x10], xmm0
         movups [rsp+I+0x20], xmm0
         mov rax, [r10+8]
