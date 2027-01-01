@@ -215,6 +215,20 @@ def run():
     eq(g.i(NOTES+0x10+4*4),0x00140014); eq(g.i(NOTES),1)
     for o,v in ((0x51ba,3),(0x51ba,1),(0x51d6,9)): g=G(); g.i(NOTES,1); g.q(NOTES+0x50,5); g.w(MENU+o,v); eq(press(g,0x20),(0x20,0x20)); eq((g.i(NOTES),g.q(NOTES+0x50)),(0,0))
     g=G(); g.i(NOTES,1); g.q(MENU+0x3408,V5); eq(press(g,0x20),(0x20,0x20)); g.i(NOTES,2); eq(press(g,0x20),(0,0)); g.q(MENU+0x3408,-1); eq(press(g,0x20),(0x20,0x20)); eq(g.i(NOTES),0)
+    # Reply from the mailbox: the same as Send Flashmail, and the menu sees no button
+    def reply(on=1,di=(1,0),s51=0xff,n=3,me=1,o=1,to=(A,B2)):
+        g=G(); friends(g,on,n,me); g.b(MENU+0x828,di[0]); g.b(MENU+0x82b,di[1]); g.b(MENU+0x51c8,s51); g.i(NOTES,o); g.q(NOTES+0x50,5); g.i(NOTES+0x74,1); g.u.mem_write(NOTES+0x78,struct.pack('<QQ',*to))
+        if o==2: g.q(MENU+0x3408,V5)
+        b4=bytes(g.u.mem_read(MENU,0x6000)); eqq=g.w(MENU+0x51ba); g.sounds=[]; g.mid(0x1406B910A,(0x1406B9118,),R12=0x80,R15=0x80,RSI=0x77); eq((g.reg('RSI'),g.reg('RBX'),g.reg('R13'),g.reg('R12'),g.reg('R15'),g.w(STK+0x402DA),g.i(NOTES+0x74)),(0x77,5,7,0,0,eqq,0)); return g,b4
+    for di,s51 in itertools.product(((1,0),(0,1)),(0xff,0,1,0xfe)):
+        g,_=reply(di=di,s51=s51); eq((g.sounds,g.i(NOTES),g.q(NOTES+0x50),g.i(NOTES+0x8c),g.i(NOTES+0x88)),([0x12],0,0,0,300));
+        eq(bytes(g.u.mem_read(NOTES+0x90,16)),struct.pack('<QQ',A,B2)); eq((g.i(NOTES+0xa0),bytes(g.u.mem_read(NOTES+0xa8,6))),(6,b'Friend'))
+        c=G(clean); c.b(MENU+0x51c8,s51); c.mid(0x1406BA731,(0x1406BAE44,))
+        for f in ((0x3408,8),(0x4250,1),(0x51c8,1),(0x2cf0,2),(0x2cec,4),(0x51ba,4),(0x4fec,4)): eq(bytes(g.u.mem_read(MENU+f[0],f[1])),bytes(c.u.mem_read(MENU+f[0],f[1])))
+        g.chat=0; eq(press(g,0x80),(0x80,0x80)); g.w(MENU+0x51ba,0); g.chat=1; g.calls=[]; press(g,0); eq(g.calls,['chat',(MENU+0x650,struct.pack('<QQ',A,B2),OUT+0x4000,3)]); eq((g.i(NOTES+0x88),g.i(NOTES+0x8c)),(0,0))
+    for a,e in ((dict(on=0),1),(dict(on=0,di=(0,0)),1),(dict(di=(0,0)),2),(dict(n=0),4),(dict(me=None),4),(dict(to=(A,5)),4),(dict(to=(5,B2)),4)):
+        g,b4=reply(**a); eq((g.sounds,g.i(NOTES),g.q(NOTES+0x50),g.i(NOTES+0x8c),g.i(NOTES+0x88)),([0x14],1,5,e,0)); eq(bytes(g.u.mem_read(MENU,0x6000)),b4)
+    g,b4=reply(o=2); eq((g.sounds,g.i(NOTES),g.i(NOTES+0x88)),([],2,0)); eq(bytes(g.u.mem_read(MENU,0x6000)),b4)            # only from the mailbox
     # a tell is started once the game takes it
     g=G(); friends(g,1); g.w(MENU+0x51ba,0); g.i(NOTES+0x88,300); g.u.mem_write(NOTES+0x90,struct.pack('<QQ',A,B2)); g.calls=[]
     for i in range(5): eq(press(g,0x20),(0x20,0x20))

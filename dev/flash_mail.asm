@@ -1,9 +1,9 @@
 ; Flash Mail: the mailbox in the SOCIAL menu and "Send Flashmail" on a friend's page.
-; Assembled by build_mail.py into FlashMail/MailCode.cs. The plugin fills in the table at the end. All game addresses are for
+; Assembled by build_mail.py into src/MailCode.cs. The plugin fills in the table at the end. All game addresses are for
 ; client 0.1.825a. The blocks only note things down, draw and play sounds; what is on a page is decided by the plugin.
 bits 64
 default rel
-; --- the notes, shared with the plugin (FlashMail/MailMenu.cs) ---
+; --- the notes, shared with the plugin (src/MailMenu.cs) ---
 N_OPEN    equ 0x00                      ; 1 the mailbox is open, 2 a message on a friend's page is open
 N_SOUND   equ 0x04                      ; a menu sound that the plugin asks for
 N_PRESSES equ 0x08                      ; how many button presses were noted
@@ -16,8 +16,10 @@ N_LIKE    equ 0x64                      ; 1 = the plugin draws the page itself, 
 N_DRAWN   equ 0x68                      ; goes up with every frame that a page is on screen
 N_SCALE   equ 0x6C                      ; the menu scale and the screen's shape
 N_WIDE    equ 0x70
+N_REPLY   equ 0x74                      ; 1: the plugin asks to start a tell to N_REPLYTO, from the mailbox
+N_REPLYTO equ 0x78                      ; 16 bytes
 N_WAIT    equ 0x88                      ; frames left to start a tell
-N_EVENT   equ 0x8C                      ; 1 the friend is offline, 2 Direct Input is off, 3 the tell could not be started
+N_EVENT   equ 0x8C                      ; 1 the friend is offline, 2 Direct Input is off, 3 the tell could not be started, 4 not a friend
 N_TO      equ 0x90                      ; the friend's id
 N_NAMELEN equ 0xA0
 N_NAME    equ 0xA8                      ; 64 bytes
@@ -238,6 +240,7 @@ confirm: cmp word [rcx+STATE], 0x62
         mov rax, [notes]
         mov qword [rax+N_PAGE], 0
         mov dword [rax+N_EVENT], 0
+        mov dword [rax+N_REPLY], 0
         mov dword [rax+N_OPEN], 1
         mov edx, 0x12
         call [sound]
@@ -284,7 +287,23 @@ input:  mov [rbp+0x2DA], ax
         and ecx, 15
         mov [rsi+rcx*4+N_QUEUE], eax
         inc dword [rsi+N_PRESSES]
-.none:  xor r12d, r12d                  ; the menu itself sees no button
+.none:  cmp dword [rsi+N_REPLY], 0
+        je .seen
+        mov dword [rsi+N_REPLY], 0
+        cmp dword [rsi+N_OPEN], 1
+        jne .seen
+        mov rbx, r13
+        mov r13, rsi
+        mov r15, [rsi+N_REPLYTO]
+        mov r12, [rsi+N_REPLYTO+8]
+        call start
+        mov r13, rbx
+        mov [rsi+N_EVENT], ecx
+        test ecx, ecx
+        jnz .seen                       ; the plugin says why, in the mailbox
+        mov [rsi+N_OPEN], ecx
+        mov qword [rsi+N_PAGE], 0
+.seen:  xor r12d, r12d                  ; the menu itself sees no button
         xor r15d, r15d
         jmp .end
 .shut:  cmp dword [rsi+N_WAIT], 0
@@ -388,10 +407,25 @@ send:   cmp qword [rdi+0x4F28], 3
         add r13, [rdi+FRIENDS]
         jmp [send_back]
 .mine:  mov r13, [notes]
+        call start
+        test ecx, ecx
+        jz .end
+        cmp ecx, 4
+        je .end
+        mov qword [r13+N_PAGE], 0
+        mov [r13+N_EVENT], ecx
+        mov dword [r13+N_OPEN], 2
+.end:   jmp [send_end]
+
+; Starts a tell to a friend: closes the menu, after which the chat opens (at input). rdi = menu, r13 = notes, r15 and r12 = the
+; friend's id. Returns ecx = 0, or why not: 1 the friend is offline, 2 Direct Input is off, 4 not in the list of friends
+start:  push rbx
+        sub rsp, 0x20
         mov rdx, [rdi+FRIENDS]
         mov rcx, [rdi+FRIENDS+8]
+        mov ebx, 4
 .find:  test rcx, rcx
-        jz .end
+        jz .refuse
         cmp [rdx+0x18], r15
         jne .next
         cmp [rdx+0x20], r12
@@ -413,21 +447,19 @@ send:   cmp qword [rdi+0x4F28], 3
         mov [r13+rcx+N_NAME-1], al
         dec ecx
         jmp .name
-.named: mov ecx, 1
+.named: mov ebx, 1
         cmp byte [rdx+0x54], 0          ; online?
         je .refuse
         mov al, [rdi+0x828]
         or al, [rdi+0x82B]
         test al, 1
         jnz .start
-        inc ecx
-.refuse: mov qword [r13+N_PAGE], 0
-        mov [r13+N_EVENT], ecx
-        mov dword [r13+N_OPEN], 2
-        mov edx, 0x14
+        inc ebx
+.refuse: mov edx, 0x14
         jmp .sound
-.start: mov dword [r13+N_WAIT], 300
-        mov qword [rdi+WINDOW], -1      ; closes the menu as triangle does (1406BA731h)
+.start: xor ebx, ebx
+        mov dword [r13+N_WAIT], 300
+        mov qword [rdi+WINDOW], -1      ; closes the menu as triangle does, in any menu (1406BA731h)
         mov byte [rdi+0x4250], 0xFF
         mov al, [rdi+0x51C8]
         mov byte [rdi+0x51C8], 0xFF
@@ -441,7 +473,10 @@ send:   cmp qword [rdi+0x4F28], 3
         mov edx, 0x12
 .sound: mov rcx, rdi
         call [sound]
-.end:   jmp [send_end]
+        mov ecx, ebx
+        add rsp, 0x20
+        pop rbx
+        ret
 
 ; Makes the game's own kind of string. rcx = where it goes, rdx = text, r8d = length. Returns rcx
 string: push rsi

@@ -12,7 +12,7 @@ internal readonly record struct Tell(Guid Player, Guid Other, bool Sent, string 
 internal readonly record struct Line(float X, float Y, uint Color, string Text);
 
 internal enum Window { None, Mailbox, Message }
-internal enum Event { None, Offline, NoDirectInput, NotStarted }
+internal enum Event { None, Offline, NoDirectInput, NotStarted, NotFriend }
 
 /// <summary>
 /// Everything that touches the game: the "Flash Mailbox" entry of the SOCIAL menu, "Send Flashmail" on a friend's page,
@@ -28,7 +28,7 @@ internal sealed unsafe class MailMenu : IDisposable
 
     // The notes, as in dev/flash_mail.asm
     private const int Open = 0, Sound = 4, Presses = 8, Banner = 0x0C, Queue = 0x10, Page = 0x50, Label = 0x58, Face = 0x60,
-        Like = 0x64, Drawn = 0x68, Scale = 0x6C, Wide = 0x70,
+        Like = 0x64, Drawn = 0x68, Scale = 0x6C, Wide = 0x70, Reply = 0x74, ReplyTo = 0x78,
         Wait = 0x88, EventNote = 0x8C, NameLength = 0xA0, Name = 0xA8, Me = 0xE8, LoggedIn = 0xF8, Tells = 0xFC,
         Ring = 0x100, RingSize = 64, TellSize = 0x100, NotesSize = Ring + RingSize * TellSize;
 
@@ -80,6 +80,7 @@ internal sealed unsafe class MailMenu : IDisposable
         Set(EventNote, 0);
         Set(Banner, 0);
         Set(Sound, 0);
+        Set(Reply, 0);
         _tells = Get(Tells);
         _presses = Get(Presses);
         _drawn = Get(Drawn);
@@ -143,6 +144,15 @@ internal sealed unsafe class MailMenu : IDisposable
     {
         Set(Open, 0);
         SetPointer(Page, null);
+        Set(Reply, 0);
+    }
+
+    /// <summary>Starts a tell to this person from the mailbox, like "Send Flashmail" on a friend's page: the game's own chat line opens
+    /// with the friend chosen, or an <see cref="Event"/> comes that says why not.</summary>
+    public void StartReply(Guid to)
+    {
+        *(Guid*)(_notes + ReplyTo) = to;
+        Set(Reply, 1);
     }
 
     /// <summary>A sound of the game's menus: 0x11 move, 0x12 confirm, 0x13 cancel.</summary>

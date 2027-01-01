@@ -77,11 +77,12 @@ public sealed class Plugin : IChaosPlugin
         if (received) _bannerAgain = now + 3;                         // a quick talk shows it once, not for every line
         _menu.BannerReady = _config.Banner && now >= _bannerAgain;
 
+        var why = Event.None;
         switch (_menu.TakeEvent())
         {
-            case Event.Offline: _event = Event.Offline; break;
-            case Event.NoDirectInput: _event = Event.NoDirectInput; break;
+            case Event.None: break;
             case Event.NotStarted: _ctx.Notify("Flash Mail", "The chat could not be opened. Try again.", NotifyKind.Error); break;
+            case var e: _event = e; why = e; break;
         }
 
         var shown = _menu.Shown;
@@ -94,7 +95,7 @@ public sealed class Plugin : IChaosPlugin
         if (shown != _shown) _page = null;
         var mail = MailOf(player);
         var presses = _menu.TakePresses();
-        if (shown == Window.Mailbox) Mailbox(mail, presses, shown != _shown, changed, now);
+        if (shown == Window.Mailbox) Mailbox(mail, presses, shown != _shown, changed, now, why);
         else if (shown == Window.Message) Message(presses, shown != _shown);
         _shown = _menu.Shown;
 
@@ -102,16 +103,22 @@ public sealed class Plugin : IChaosPlugin
         if (label != _label) _menu.SetLabel(_label = label);
     }
 
-    private void Mailbox(Mail mail, List<(int Pressed, int Repeated)> presses, bool opened, bool changed, double now)
+    private void Mailbox(Mail mail, List<(int Pressed, int Repeated)> presses, bool opened, bool changed, double now, Event why)
     {
         if (opened) _pages.Start(mail);
         else if (changed) _pages.Update(mail);
         var hidden = HiddenNames.Now;                                 // a new array each time it changes
         var draw = opened || changed || now >= _redraw || _face != _menu.HasFace || hidden != _hidden;
+        if (why != Event.None && _pages.Letter)
+        {
+            _pages.Notice = why;                                      // the answer to a reply that could not be started
+            draw = true;
+        }
         foreach (var (pressed, repeated) in opened ? [] : presses)
         {
             var (sound, close) = _pages.Press(pressed, repeated, mail);
             if (sound != 0) _menu.Play(sound);
+            if (_pages.TakeReply()) _menu.StartReply(_pages.Friend);
             if (close)
             {
                 _menu.Close();
@@ -124,11 +131,11 @@ public sealed class Plugin : IChaosPlugin
             _redraw = now + 1;
             _hidden = hidden;
             _face = _menu.HasFace;
-            var face = _face && _pages.Letter;
-            var (y, rows) = _pages.Empty ? (176, 4) : face ? (148, 12) : (56, 18);
+            var face = _face && _pages.Letter && _pages.Notice == Event.None;
+            var (y, rows) = _pages.Small ? (176, 4) : face ? (148, 12) : (56, 18);
             var lines = _pages.Draw(DateTime.Now, face, hidden == null ? null : HiddenNames.Cover(hidden, _pages.Names));
             _menu.Show(y, rows, lines, _pages.Friend, face);
-            _page = (y, rows, lines, !_pages.Letter && !_pages.Empty);
+            _page = (y, rows, lines, !_pages.Letter && !_pages.Small);
         }
     }
 
@@ -137,9 +144,7 @@ public sealed class Plugin : IChaosPlugin
         if (opened)
         {
             var name = HiddenNames.Now is { } hidden ? HiddenNames.Cover(hidden, [_menu.Friend])(_menu.Friend) : _menu.Friend;
-            List<Line> lines = _event == Event.NoDirectInput
-                ? [new(67, 200, 0x808080, "Sending needs Direct Input."), new(67, 220, 0x808080, "Turn it on in the Chat options.")]
-                : [new(67, 210, 0x808080, $"{name} is offline.")];
+            var lines = Pages.Why(_event, name);
             _menu.Show(176, 4, lines);
             _page = (176, 4, lines, false);
             return;

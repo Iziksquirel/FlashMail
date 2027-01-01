@@ -2,8 +2,8 @@
   "InternalName": "FlashMail",
   "Name": "Flash Mail",
   "Author": "Izik",
-  "Version": "1.5.1",
-  "Description": "A mailbox in the game's Social menu for the tells you receive and send, sorted by person and kept when you close the game. Also adds Send Flashmail to a friend's page and shows \"You have Flash Mail\" when a tell comes in.",
+  "Version": "1.6.0",
+  "Description": "A mailbox in the game's Social menu for the tells you receive and send, sorted by person and kept when you close the game. Press Square while reading to reply. Also adds Send Flashmail to a friend's page and shows \"You have Flash Mail\" when a tell comes in.",
   "Assembly": "FlashMail.dll",
   "Tags": [
     "chat",
@@ -11,5 +11,5 @@
     "social"
   ],
   "ApiLevel": 18,
-  "Changelog": "1.5.1: works with the game update of December 31, 2026.\n1.5.0: names in the mailbox are hidden while Streamer Mode hides names, also with Custom HUD.\n1.4.0: the mailbox matches Custom HUD's look when it draws the menus.\n1.3.1: Flash Mailbox now comes after Party in the Social menu, so that choosing Party with Custom HUD's menus no longer opens the mailbox.\n1.3.0: options can also be changed in the game with the AddOns Menu addon.\n1.2.0: first public version."
+  "Changelog": "1.6.0: press Square while you read someone's Flash Mail to reply: the chat opens with them chosen.\n1.5.1: works with the game update of December 31, 2026.\n1.5.0: names in the mailbox are hidden while Streamer Mode hides names, also with Custom HUD.\n1.4.0: the mailbox matches Custom HUD's look when it draws the menus.\n1.3.1: Flash Mailbox now comes after Party in the Social menu, so that choosing Party with Custom HUD's menus no longer opens the mailbox.\n1.3.0: options can also be changed in the game with the AddOns Menu addon.\n1.2.0: first public version."
 }

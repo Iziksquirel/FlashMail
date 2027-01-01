@@ -72,6 +72,37 @@ for (var i = 0; i < 20000; i++)
     Check(d.Count > 0 && d.All(x => x.Y >= (face && pages.Letter ? 172 : 80) && x.Y <= 348 && d.Count(y => y.Y == x.Y) <= 4 && x.X + 7 * Size(x.Text) <= 455 && Size(x.Text) > 0), "inside the window: " + string.Join("|", d.Where(x => x.X + 7 * Size(x.Text) > 455)));
 }
 
+// Reply
+var m3 = new Mail(dir, Guid.NewGuid());
+m3.Add(new() { From = b, Name = new string('n', 60), Text = string.Join(" ", Enumerable.Repeat("word", 300)), Time = DateTime.UtcNow.AddHours(-1) });
+m3.Add(new() { From = a, Name = "Friend", Text = "hello", Time = DateTime.UtcNow });
+const int Square = 0x80;
+pages.Start(m3);
+Check(!Has(pages.Draw(now), "Reply") && pages.Press(Square, Square, m3) == (0, false) && !pages.TakeReply(), "not in the list of people");
+pages.Press(Circle, Circle, m3);
+Check(Has(pages.Draw(now), "Square: Reply") && !pages.TakeReply(), "hint");
+Check(pages.Press(Square, Square, m3) == (0, false) && pages.Friend == a && pages.TakeReply() && !pages.TakeReply(), "reply once");
+Check(pages.Press(0, Square, m3) == (0, false) && !pages.TakeReply(), "holding Square does nothing more");
+foreach (var (why, text) in new[] { (Event.Offline, "Friend is offline."), (Event.NoDirectInput, "Direct Input"), (Event.NotFriend, "Friend is not in your Member Addresses") })
+foreach (var key in new[] { Cross, Circle, Square, 0x10 })
+{
+    pages.Notice = why;
+    d = pages.Draw(now);
+    Check(pages.Small && Has(d, text) && !Has(d, "hello") && d.All(x => x.Y is >= 190 and <= 230 && x.X + 7 * Size(x.Text) <= 455), "why: " + text);
+    Check(pages.Press(Down, Down, m3) == (0, false) && pages.Small, "stays");
+    Check(pages.Press(key, key, m3) == (0x13, false) && !pages.Small && !pages.TakeReply() && Has(pages.Draw(now), "hello"), "back to the mail");
+}
+pages.Press(Cross, Cross, m3);
+pages.Press(Down, Down, m3);
+pages.Press(Circle, Circle, m3);
+d = pages.Draw(now);
+var foot = d.Where(x => x.Y == 348).ToList();
+Check(foot.Count == 2 && foot[0].Text.Contains("nn.., page 1 / ") && foot[0].X + 7 * Size(foot[0].Text) < foot[1].X, "a long name leaves room: " + foot[0].Text);
+Check(Pages.Why(Event.NotFriend, new string('n', 80)).Count == 3, "a long name in the small window");
+pages.Notice = Event.Offline;
+pages.Start(m3);
+Check(!pages.Small, "opened again");
+
 // Names hidden by Streamer Mode
 const string Key = "ChaosGate.HiddenNames";
 void Share(object? o) => AppDomain.CurrentDomain.SetData(Key, o);
@@ -87,6 +118,9 @@ pages.Start(m2);
 cover = HiddenNames.Cover(HiddenNames.Now!, pages.Names);
 Check(Has(pages.Draw(now, false, cover), "********") && !Has(pages.Draw(now, false, cover), "Longname") && Has(pages.Draw(now), "Longname"), "sender hidden");
 pages.Press(Circle, Circle, m2);
+pages.Notice = Event.Offline;
+Check(!Has(pages.Draw(now, false, cover), "Longname") && Has(pages.Draw(now, false, cover), "******** is offline."), "hidden in the small window");
+pages.Notice = Event.None;
 foreach (var face in new[] { false, true })
 {
     d = pages.Draw(now, face, cover);
@@ -98,4 +132,4 @@ Check(HiddenNames.Now == null && m2.Senders()[0].Name == "Longname", "over, and 
 File.WriteAllText(Path.Combine(dir, $"mail-{me:N}.json"), "{broken");
 Check(new Mail(dir, me).Count == 0 && File.Exists(Path.Combine(dir, $"mail-{me:N}.json.damaged")), "damaged file");
 Console.WriteLine($"checks passed: {n}");
-namespace FlashMail { internal readonly record struct Line(float X, float Y, uint Color, string Text); }
+namespace FlashMail { internal enum Event { None, Offline, NoDirectInput, NotStarted, NotFriend } internal readonly record struct Line(float X, float Y, uint Color, string Text); }
